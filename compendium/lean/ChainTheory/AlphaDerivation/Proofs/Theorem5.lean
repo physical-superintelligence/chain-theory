@@ -145,11 +145,14 @@ def recordHolds (W : Functional) (rd : Reading) (ends : List (String × Nat)) : 
 def readClasses : List (List (String × Nat)) :=
   [[("A", 3), ("B", 2)], [("A", 3), ("A", 3)], [("B", 2), ("B", 2)], [("B", 2)], []]
 
-def mergesF : Nat → List Move → List Move → List (List Move)
+private def mergeListsF {α : Type} : Nat → List α → List α → List (List α)
   | 0, xs, ys => [xs ++ ys]
   | _, [], ys => [ys]
   | _, xs, [] => [xs]
-  | f + 1, x :: xs, y :: ys => (mergesF f xs (y :: ys)).map (x :: ·) ++ (mergesF f (x :: xs) ys).map (y :: ·)
+  | f + 1, x :: xs, y :: ys => (mergeListsF f xs (y :: ys)).map (x :: ·) ++ (mergeListsF f (x :: xs) ys).map (y :: ·)
+
+def mergesF (fuel : Nat) (xs ys : List Move) : List (List Move) :=
+  mergeListsF fuel xs ys
 
 def merges (xs ys : List Move) : List (List Move) := mergesF (xs.length + ys.length) xs ys
 
@@ -167,14 +170,8 @@ def interleaveStates (pol : Bool) : List (Nat × Move) → List Link → List (L
     links :: interleaveStates pol rest (applyMove k m x1 x2 links mv)
 
 def interleavings (_pol : Bool) : List (List (Nat × Move)) :=
-  orderingsA.flatMap fun p => orderingsA.flatMap fun q => (merges p q).map fun r =>
-
-    let rec tag (r : List Move) (p q : List Move) : List (Nat × Move) := match r, p, q with
-      | [], _, _ => []
-      | x :: xs, a :: as, bs => if x == a then (1, x) :: tag xs as bs else (match bs with | b :: bs' => if x == b then (2, x) :: tag xs (a :: as) bs' else [] | [] => [])
-      | x :: xs, [], b :: bs => if x == b then (2, x) :: tag xs [] bs else []
-      | _ :: _, [], [] => []
-    tag r p q
+  orderingsA.flatMap fun p => orderingsA.flatMap fun q =>
+    mergeListsF (p.length + q.length) (tagged 1 p) (tagged 2 q)
 
 theorem readings_washed :
     readings.length = Expected.readingsCount ∧
@@ -192,6 +189,141 @@ theorem interleavings_washed :
     [true, false].all (fun pol => (interleavings pol).all fun r =>
       identityAt unitFunctional (interleaveStates pol r (twoCopyLink pol))) = true := by
   decide +kernel
+
+/-- Test the moves for a single copy directly, without consulting the generator. -/
+abbrev LegalOrder (p : List Move) : Prop :=
+  p.length = 4 ∧ p.count .R = 1 ∧ p.count .J1 = 1 ∧ p.count .J2 = 1 ∧ p.count .J3 = 1 ∧
+  p.idxOf .R < p.idxOf .J1 ∧ p.idxOf .R < p.idxOf .J3
+
+/-- Project a schedule to one copy, preserving the order of its moves. -/
+def copyMoves (c : Nat) (s : List (Nat × Move)) : List Move :=
+  (s.filter (fun x => x.1 == c)).map Prod.snd
+
+abbrev LegalSchedule (s : List (Nat × Move)) : Prop :=
+  (∀ x ∈ s, x.1 = 1 ∨ x.1 = 2) ∧ LegalOrder (copyMoves 1 s) ∧ LegalOrder (copyMoves 2 s)
+
+private theorem count_orderingsA (p : List Move) :
+    orderingsA.count p = if LegalOrder p then 1 else 0 := by
+  -- Check the 4^4 possible words of length four. All other lengths are excluded.
+  by_cases h : p.length = 4
+  · obtain ⟨a, b, c, d, rfl⟩ : ∃ a b c d, p = [a, b, c, d] := by
+      rcases p with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, t⟩⟩⟩⟩⟩ <;> simp_all
+    let ms := [Move.R, .J1, .J2, .J3]
+    have all : ∀ m : Move, m ∈ ms := by intro m; cases m <;> decide +kernel
+    have check : ∀ i ∈ ms, ∀ j ∈ ms, ∀ k ∈ ms, ∀ l ∈ ms,
+        orderingsA.count [i, j, k, l] = if LegalOrder [i, j, k, l] then 1 else 0 := by
+      decide +kernel
+    exact check a (all a) b (all b) c (all c) d (all d)
+  · have h4 : ∀ q ∈ orderingsA, q.length = 4 := by decide +kernel
+    have hn : ¬ LegalOrder p := fun hp => h hp.1
+    simp [hn, List.count_eq_zero_of_not_mem (fun hp => h (h4 p hp))]
+
+private def weave (p q : List Move) : List (List (Nat × Move)) :=
+  mergeListsF (p.length + q.length) (tagged 1 p) (tagged 2 q)
+
+private theorem weave_left (a : Move) (p : List Move) :
+    weave (a :: p) [] = (weave p []).map ((1, a) :: ·) := by
+  cases p <;> simp [weave, tagged, mergeListsF]
+
+private theorem weave_right (b : Move) (q : List Move) :
+    weave [] (b :: q) = (weave [] q).map ((2, b) :: ·) := by
+  cases q <;> simp [weave, tagged, mergeListsF]
+
+private theorem weave_both (a b : Move) (p q : List Move) :
+    weave (a :: p) (b :: q) =
+      (weave p (b :: q)).map ((1, a) :: ·) ++ (weave (a :: p) q).map ((2, b) :: ·) := by
+  simp only [weave, List.length_cons, Nat.succ_add, tagged, List.map_cons]
+  rfl
+
+private theorem count_prefix {α : Type} [BEq α] (a b : α) (s : List α)
+    (ts : List (List α)) :
+    (ts.map (a :: ·)).count (b :: s) = if a == b then ts.count s else 0 := by
+  induction ts with
+  | nil => simp
+  | cons t ts ih =>
+    rw [List.map_cons, List.count_cons, ih, List.count_cons, List.cons_beq_cons]
+    cases (a == b) <;> simp
+
+private theorem count_prefix_nil {α : Type} [BEq α] (a : α) (ts : List (List α)) :
+    (ts.map (a :: ·)).count [] = 0 := by
+  induction ts <;> simp [List.count_cons, *]
+
+private theorem indicator_congr {P Q R : Prop} [Decidable P] [Decidable Q] [Decidable R]
+    (h : P ∧ Q ↔ R) :
+    (if P then (if Q then 1 else 0) else 0 : Nat) = if R then 1 else 0 := by
+  by_cases hp : P <;> simp [← h, hp]
+
+private theorem copyMoves_cons (k i : Nat) (m : Move) (s : List (Nat × Move)) :
+    copyMoves k ((i, m) :: s) = if i = k then m :: copyMoves k s else copyMoves k s := by
+  simp only [copyMoves, List.filter_cons, beq_iff_eq]
+  split <;> rfl
+
+-- A tagged word determines both input lists. At each step only the matching
+-- branch of the merge can contribute to its multiplicity.
+private theorem count_weave (s : List (Nat × Move)) (p q : List Move) :
+    (weave p q).count s =
+      if (∀ x ∈ s, x.1 = 1 ∨ x.1 = 2) ∧ p = copyMoves 1 s ∧ q = copyMoves 2 s
+      then 1 else 0 := by
+  induction s generalizing p q with
+  | nil =>
+    cases p <;> cases q <;> simp [weave, tagged, mergeListsF, copyMoves, count_prefix_nil]
+  | cons x s ih =>
+    obtain ⟨i, m⟩ := x
+    rcases i with _ | _ | _ | i <;> cases p <;> cases q <;>
+      simp [weave_left, weave_right, weave_both, List.count_append, count_prefix, ih,
+        show weave [] [] = [[]] from rfl, copyMoves_cons, -Nat.add_eq_right, -Nat.right_eq_add] <;>
+      apply indicator_congr <;> simp [copyMoves_cons, and_assoc, and_left_comm, and_comm]
+
+-- In a flatMap, only the key recovered from the proposed word can contribute.
+private theorem count_flatMap_key {α β : Type} [BEq α] [LawfulBEq α] [DecidableEq α] [BEq β]
+    (xs : List α) (f : α → List β) (s : β) (key : α)
+    (h : ∀ x, x ≠ key → (f x).count s = 0) :
+    (xs.flatMap f).count s = xs.count key * (f key).count s := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.flatMap_cons, List.count_append, ih, List.count_cons]
+    by_cases e : x = key
+    · subst x
+      simp [Nat.add_mul, Nat.add_comm]
+    · simp [e, h x e]
+
+private theorem mul_indicator (P Q : Prop) [Decidable P] [Decidable Q] :
+    (if P then 1 else 0 : Nat) * (if Q then 1 else 0) = if P ∧ Q then 1 else 0 := by
+  by_cases h : P <;> simp [h]
+
+/-- The two-copy generator returns each legal labeled schedule exactly once
+    and never returns an illegal one. -/
+theorem interleavings_complete_unique (pol : Bool) (s : List (Nat × Move)) :
+    (interleavings pol).count s = if LegalSchedule s then 1 else 0 := by
+  have inner (p : List Move) :
+      (orderingsA.flatMap (weave p)).count s =
+        orderingsA.count (copyMoves 2 s) * (weave p (copyMoves 2 s)).count s := by
+    apply count_flatMap_key
+    intro q hq
+    simp [count_weave, hq]
+  change (orderingsA.flatMap (fun p => orderingsA.flatMap (weave p))).count s = _
+  rw [count_flatMap_key _ _ _ (copyMoves 1 s) ?_, inner, count_weave,
+      count_orderingsA, count_orderingsA]
+  · rw [mul_indicator, mul_indicator]
+    apply ite_congr _ (fun _ => rfl) (fun _ => rfl)
+    exact propext ⟨fun h => ⟨h.2.2.1, h.1, h.2.1⟩, fun h => ⟨h.2.1, h.2.2, h.1, rfl, rfl⟩⟩
+  · intro p hp
+    simp [inner, count_weave, hp]
+
+theorem interleavings_length (pol : Bool) : (interleavings pol).length = 4480 := by
+  apply Nat.mul_left_cancel (n := 2) (by decide)
+  rw [Nat.two_mul]
+  exact interleavings_washed.2.1
+
+/-- Transfer the original check on generated paths to every legal schedule. -/
+theorem legal_schedule_washed (pol : Bool) (s : List (Nat × Move)) (h : LegalSchedule s) :
+    identityAt unitFunctional (interleaveStates pol s (twoCopyLink pol)) = true := by
+  have hs : s ∈ interleavings pol := by
+    rw [← List.count_pos_iff, interleavings_complete_unique]
+    split <;> first | exact Nat.zero_lt_one | contradiction
+  have hp : pol ∈ [true, false] := by cases pol <;> simp
+  exact List.all_eq_true.mp (List.all_eq_true.mp interleavings_washed.2.2 pol hp) s hs
 
 def subdivisionsOfRecord : List (Nat × Nat × Nat) := [(3, 2, 2), (3, 3, 2), (3, 4, 2), (2, 2, 3), (2, 3, 3), (2, 4, 3)]
 
