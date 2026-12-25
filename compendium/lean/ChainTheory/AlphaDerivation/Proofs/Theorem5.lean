@@ -145,11 +145,14 @@ def recordHolds (W : Functional) (rd : Reading) (ends : List (String × Nat)) : 
 def readClasses : List (List (String × Nat)) :=
   [[("A", 3), ("B", 2)], [("A", 3), ("A", 3)], [("B", 2), ("B", 2)], [("B", 2)], []]
 
-def mergesF : Nat → List Move → List Move → List (List Move)
+private def mergeListsF {α : Type} : Nat → List α → List α → List (List α)
   | 0, xs, ys => [xs ++ ys]
   | _, [], ys => [ys]
   | _, xs, [] => [xs]
-  | f + 1, x :: xs, y :: ys => (mergesF f xs (y :: ys)).map (x :: ·) ++ (mergesF f (x :: xs) ys).map (y :: ·)
+  | f + 1, x :: xs, y :: ys => (mergeListsF f xs (y :: ys)).map (x :: ·) ++ (mergeListsF f (x :: xs) ys).map (y :: ·)
+
+def mergesF (fuel : Nat) (xs ys : List Move) : List (List Move) :=
+  mergeListsF fuel xs ys
 
 def merges (xs ys : List Move) : List (List Move) := mergesF (xs.length + ys.length) xs ys
 
@@ -167,14 +170,8 @@ def interleaveStates (pol : Bool) : List (Nat × Move) → List Link → List (L
     links :: interleaveStates pol rest (applyMove k m x1 x2 links mv)
 
 def interleavings (_pol : Bool) : List (List (Nat × Move)) :=
-  orderingsA.flatMap fun p => orderingsA.flatMap fun q => (merges p q).map fun r =>
-
-    let rec tag (r : List Move) (p q : List Move) : List (Nat × Move) := match r, p, q with
-      | [], _, _ => []
-      | x :: xs, a :: as, bs => if x == a then (1, x) :: tag xs as bs else (match bs with | b :: bs' => if x == b then (2, x) :: tag xs (a :: as) bs' else [] | [] => [])
-      | x :: xs, [], b :: bs => if x == b then (2, x) :: tag xs [] bs else []
-      | _ :: _, [], [] => []
-    tag r p q
+  orderingsA.flatMap fun p => orderingsA.flatMap fun q =>
+    mergeListsF (p.length + q.length) (tagged 1 p) (tagged 2 q)
 
 theorem readings_washed :
     readings.length = Expected.readingsCount ∧
