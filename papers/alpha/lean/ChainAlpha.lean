@@ -687,6 +687,13 @@ theorem slot_table_agrees :
     (List.range 4).all (fun s => (slotLetters 3 2 s).all (fun x => (slotLetters 3 2 s).all (fun y =>
       eqZ (slotTable 3 2 s x y) (slotPair 3 2 s x y)))) = true := by decide +kernel
 
+/-- Each basis matrix at the four slots has trace zero. This verifies the
+tracelessness used in the mixed identity-letter cases of `slotPair`. -/
+theorem slot_basis_traceless :
+    (List.range 4).all (fun s =>
+      (slotBasis 3 2 s).all (fun m => eqZ (Mat.traceZ m) 0)) = true := by
+  decide +kernel
+
 /-- Every letter of every record is a letter of its slot. -/
 theorem record_letters_in_range :
     (records 3 2).all (fun f => f.all (fun t => (List.range 4).all (fun s =>
@@ -1036,6 +1043,7 @@ end ChainAlpha
 #print axioms ChainAlpha.selection_under_read_cap
 #print axioms ChainAlpha.center_one_dimensional
 #print axioms ChainAlpha.configuration_unique
+#print axioms ChainAlpha.slot_basis_traceless
 #print axioms ChainAlpha.action_rank
 #print axioms ChainAlpha.commutant_dimension
 #print axioms ChainAlpha.commutator_records

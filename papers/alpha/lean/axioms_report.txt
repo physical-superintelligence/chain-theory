@@ -4,6 +4,7 @@
 'ChainAlpha.selection_under_read_cap' depends on axioms: [propext, Classical.choice, Quot.sound]
 'ChainAlpha.center_one_dimensional' depends on axioms: [propext]
 'ChainAlpha.configuration_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChainAlpha.slot_basis_traceless' depends on axioms: [propext]
 'ChainAlpha.action_rank' depends on axioms: [propext]
 'ChainAlpha.commutant_dimension' depends on axioms: [propext]
 'ChainAlpha.commutator_records' depends on axioms: [propext]

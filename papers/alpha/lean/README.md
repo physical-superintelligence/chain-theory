@@ -83,7 +83,7 @@ Part 1 also defines `World.isPair`, `World.valence` and `World.shared`, which ar
 | Eq. (6), Theorem 2: the value | `main`, `dressing_of_the_qutrit_qubit_link` |
 | Readout dimension 24·36·36 (the register rule, evaluated) | `readout_dimension` |
 | Corollary S6: 169 products, 172 records | `product_count`, `record_count` |
-| The records are orthogonal, hence independent | `records_orthogonal`, with `slot_table_agrees` and `record_letters_in_range` |
+| The records are orthogonal, hence independent | `records_orthogonal`, with `slot_basis_traceless`, `slot_table_agrees` and `record_letters_in_range` |
 | Lemma S10: sector sizes 79/48/42/3, and the polynomials at a = 8, b = 3 | `sectors`, `sector_polynomials` |
 | Theorem S7: the weight factors 3 and 2; the exchange of the read links leaves the shared qutrit in place and swaps the qubits | `weight_factors` |
 | The two exchanges agree with the pairing description (Eq. S3) at all 172 records; their domains, 76 and 99 records | `exchanges_agree_with_pairings`, `exchange_domains` |
@@ -133,6 +133,7 @@ Printed at the end of every check:
 'ChainAlpha.selection_under_read_cap' depends on axioms: [propext, Classical.choice, Quot.sound]
 'ChainAlpha.center_one_dimensional' depends on axioms: [propext]
 'ChainAlpha.configuration_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChainAlpha.slot_basis_traceless' depends on axioms: [propext]
 'ChainAlpha.action_rank' depends on axioms: [propext]
 'ChainAlpha.commutant_dimension' depends on axioms: [propext]
 'ChainAlpha.commutator_records' depends on axioms: [propext]
