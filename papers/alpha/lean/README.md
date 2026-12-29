@@ -96,7 +96,7 @@ Part 1 also defines `World.isPair`, `World.valence` and `World.shared`, which ar
 | The read cap: the readable types | `selection_under_read_cap` |
 | §S2 readers remark: readability by reads holds exactly when d₁d₂ ≤ 6, so it satisfies the cap | `readers_reproduce_the_cap`, `reads_satisfy_the_read_cap`, `readThrough_bound` |
 | §S2: a matching undoes the transpose's conjugation at a qubit (σ_y on all of G₂); the trace obstruction at a qutrit | `qubit_absorbs_conjugation`, `qutrit_conjugation_obstruction` |
-| Theorem 1 (§S5): uniqueness of the configuration, and the object's configuration | `configuration_unique`, `object_config_of_world`, `object_config_two_point`, `object_config_end_rule` |
+| Theorem 1 (§S5): uniqueness of the configuration, and the object's configuration | `configuration_unique`, `configuration_exists`, `object_config_of_world`, `object_config_two_point`, `object_config_end_rule` |
 | Lemma S1: matching groups of orders 32 and 384 | `matching_group_orders` |
 | Lemma S3: commutant of dimension 3 at d = 2, 3 | `commutant_dimension` |
 | §S7: the join's laboratory postselection probability, 1/6 (in the model the join has no failure branch) | `join_probability` |
@@ -133,6 +133,7 @@ Printed at the end of every check:
 'ChainAlpha.selection_under_read_cap' depends on axioms: [propext, Classical.choice, Quot.sound]
 'ChainAlpha.center_one_dimensional' depends on axioms: [propext]
 'ChainAlpha.configuration_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChainAlpha.configuration_exists' depends on axioms: [propext]
 'ChainAlpha.slot_basis_traceless' depends on axioms: [propext]
 'ChainAlpha.action_rank' depends on axioms: [propext]
 'ChainAlpha.commutant_dimension' depends on axioms: [propext]

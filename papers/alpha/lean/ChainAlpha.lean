@@ -945,6 +945,21 @@ theorem object_config_end_rule : objectConfig.endRule := by
   simp [objectConfig] at ha
   rcases ha with rfl | rfl | rfl <;> decide +kernel
 
+/-- The hypotheses of `configuration_unique` hold together, witnessed by `objectConfig`. -/
+theorem configuration_exists :
+    ∃ c : Config, 2 ≤ c.center ∧ c.twoPoint ∧ c.endRule ∧
+      (∀ a ∈ c.arms, 2 ≤ a.far ∧ readable c.center a.far) ∧
+      (∀ a ∈ c.arms, actingCharge c.center a.far) := by
+  have hr : readable 3 2 :=
+    ⟨⟨3, by simp [readers], Nat.le_refl 3⟩, ⟨2, by simp [readers], Nat.le_refl 2⟩⟩
+  refine ⟨objectConfig, by decide, object_config_two_point, object_config_end_rule, ?_, ?_⟩
+  · intro a ha
+    simp [objectConfig] at ha
+    rcases ha with rfl | rfl | rfl <;> exact ⟨by decide, hr⟩
+  · intro a ha
+    simp [objectConfig] at ha
+    rcases ha with rfl | rfl | rfl <;> unfold actingCharge <;> decide +kernel
+
 /-! # Part 6. Further facts -/
 
 /-- Permutations of a list. -/
@@ -1043,6 +1058,7 @@ end ChainAlpha
 #print axioms ChainAlpha.selection_under_read_cap
 #print axioms ChainAlpha.center_one_dimensional
 #print axioms ChainAlpha.configuration_unique
+#print axioms ChainAlpha.configuration_exists
 #print axioms ChainAlpha.slot_basis_traceless
 #print axioms ChainAlpha.action_rank
 #print axioms ChainAlpha.commutant_dimension
